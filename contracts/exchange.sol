@@ -29,6 +29,7 @@ contract TokenExchange is Ownable {
     uint private k;
 
     constructor() {}
+    uint public totalLiquidityShares = 0;
     
 
     // Function createPool: Initializes a liquidity pool between your Token and ETH.
@@ -79,12 +80,41 @@ contract TokenExchange is Ownable {
 
     // Function addLiquidity: Adds liquidity given a supply of ETH (sent to the contract as msg.value).
     // You can change the inputs, or the scope of your function, as needed.
-    function addLiquidity(uint max_exchange_rate, uint min_exchange_rate) 
-        external 
-        payable
-    {
-        /******* TODO: Implement this function *******/
-       
+    function addLiquidity(uint max_exchange_rate, uint min_exchange_rate) external payable {
+        // Need to add some ETH
+        require(msg.value > 0, "Need to add some ETH");
+        // adress need to be valid
+        require(msg.sender != address(0), "Invalid address");
+        // liquidity poll can not be empty
+        require(token_reserves > 0 && eth_reserves > 0, "Liquidity pool is empty");
+        // If new ETH is added to pool, we need to add equivalent token amout too to keep same exchange ratio
+        uint equivalentTokenAmount = (token_reserves * msg.value) / eth_reserves;
+        require(equivalentTokenAmount > 0, "Not even a single token would be added");
+        // Sender needs to have suficient amount of tokens
+        uint senderBalance = token.balanceOf(msg.sender);
+        require(senderBalance >= equivalentTokenAmount, "Not enough tokens in senders balance");
+        // Transfer tokens from sender address to contract address
+        token.transferFrom(msg.sender, address(this), equivalentTokenAmount);
+        // calculate how many shares provider will get
+        uint liquidityShare;
+        if (totalLiquidityShares == 0) {
+            // if first provider
+            liquidityShare = msg.value;
+            totalLiquidityShares = liquidityShare;
+        } else {
+            liquidityShare = (msg.value * totalLiquidityShares) / eth_reserves;
+            totalLiquidityShares += liquidityShare;
+        }
+        // new provider, we need to add his address to lp_providers
+        if (lps[msg.sender] == 0) {
+            lp_providers.push(msg.sender);
+        }
+        // add new shares to his existing ones
+        lps[msg.sender] += liquidityShare;
+        // Update reserves and k
+        token_reserves += equivalentTokenAmount;
+        eth_reserves += msg.value;
+        k = token_reserves * eth_reserves;
     }
 
 
