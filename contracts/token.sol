@@ -7,8 +7,8 @@ import "@openzeppelin/contracts/access/Ownable.sol";
  
 // Your token contract
 contract Token is Ownable, ERC20 {
-    string private constant _symbol = 'TTT';
-    string private constant _name = 'ttt';
+    string private constant _symbol = 'DEKEX';
+    string private constant _name = 'Decentralizovany KEX';
     bool private _minting = true;
     constructor() ERC20(_name, _symbol) {}
 
@@ -35,7 +35,7 @@ contract Token is Ownable, ERC20 {
         public
         onlyOwner
     {
-        require(_minting == false, "Minting already disabled");
+        require(_minting == true, "Minting already disabled");
         _minting = false;
 
     }
