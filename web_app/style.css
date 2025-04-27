@@ -73,9 +73,18 @@ button {
 
 .info-panel {
     display: flex;
-    justify-content: space-around;
     flex-wrap: wrap;
     gap: 54px;
+}
+
+#rate-display {
+    flex: 1;
+    min-width: max-content;
+}
+
+#liquidity-display {
+    flex: 1;
+    min-width: max-content;
 }
 
 .controls-panel {
@@ -118,4 +127,45 @@ select {
 
 #coin {
     animation: spinTrack 10s linear infinite;
+}
+
+
+/* popup */
+.notification-popup {
+    display: none;
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    background-color: #fecf86;
+    color: white;
+    padding: 15px 20px;
+    border-radius: 5px;
+    z-index: 1000;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+    animation: fadeIn 0.5s, fadeOut 0.5s 4.5s;
+    max-width: 80%;
+
+    span {
+        color: #3f2b1b;
+    }
+}
+
+.notification-content {
+    display: flex;
+    align-items: center;
+}
+
+@keyframes fadeIn {
+    from {opacity: 0; top: 0;}
+    to {opacity: 1; top: 20px;}
+}
+
+@keyframes fadeOut {
+    from {opacity: 1; top: 20px;}
+    to {opacity: 0; top: 0;}
+}
+
+.show {
+    display: flex;
 }
