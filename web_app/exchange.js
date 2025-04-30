@@ -400,12 +400,6 @@ const exchange_abi = [
                 "internalType": "uint256",
                 "name": "amountTokens",
                 "type": "uint256"
-            },
-            {
-                "indexed": false,
-                "internalType": "uint256",
-                "name": "shares",
-                "type": "uint256"
             }
         ],
         "name": "LiquidityAdded",
@@ -430,12 +424,6 @@ const exchange_abi = [
                 "indexed": false,
                 "internalType": "uint256",
                 "name": "amountTokens",
-                "type": "uint256"
-            },
-            {
-                "indexed": false,
-                "internalType": "uint256",
-                "name": "shares",
                 "type": "uint256"
             }
         ],
@@ -473,20 +461,26 @@ const exchange_abi = [
             {
                 "indexed": false,
                 "internalType": "uint256",
-                "name": "ethAmount",
+                "name": "ethInput",
                 "type": "uint256"
             },
             {
                 "indexed": false,
                 "internalType": "uint256",
-                "name": "tokenAmount",
+                "name": "tokenInput",
                 "type": "uint256"
             },
             {
                 "indexed": false,
-                "internalType": "bool",
-                "name": "isEthToToken",
-                "type": "bool"
+                "internalType": "uint256",
+                "name": "ethOutput",
+                "type": "uint256"
+            },
+            {
+                "indexed": false,
+                "internalType": "uint256",
+                "name": "tokenOutput",
+                "type": "uint256"
             }
         ],
         "name": "Swap",
@@ -709,7 +703,9 @@ async function init() {
         await token_contract.connect(provider.getSigner(defaultAccount)).approve(exchange_address, total_supply);
         // initialize pool with equal amounts of ETH and tokens, so exchange rate begins as 1:1
         await exchange_contract.connect(provider.getSigner(defaultAccount)).createPool(5000, {value: ethers.utils.parseUnits("5000", "wei")});
-        console.log("init finished");
+
+
+        console.log("init finished: ", ethers.utils.parseUnits("5000", "wei"));
 
         // All accounts start with 0 of your tokens. Thus, be sure to swap before adding liquidity.
     }
@@ -736,30 +732,38 @@ async function getPoolState() {
 
 /*** ADD LIQUIDITY ***/
 async function addLiquidity(amountEth, maxSlippagePct) {
-    /** TODO: ADD YOUR CODE HERE **/
-
+    // TODO: validate amountEth and maxSlippagePct
+    await exchange_contract.connect(provider.getSigner(defaultAccount)).addLiquidity(maxSlippagePct, maxSlippagePct, {
+        value: ethers.utils.parseUnits(amountEth.toString(), "wei")
+    })
+    console.log("addLiquidity finished: ", amountEth, maxSlippagePct);
 }
 
 /*** REMOVE LIQUIDITY ***/
 async function removeLiquidity(amountEth, maxSlippagePct) {
-    /** TODO: ADD YOUR CODE HERE **/
-
+    // TODO: validate amountEth and maxSlippagePct
+    await exchange_contract.connect(provider.getSigner(defaultAccount)).removeLiquidity(amountEth, maxSlippagePct, maxSlippagePct)
+    console.log("removeLiquidity finished: ", amountEth, maxSlippagePct);
 }
 
 async function removeAllLiquidity(maxSlippagePct) {
-    /** TODO: ADD YOUR CODE HERE **/
-
+    // TODO: validate maxSlippagePct
+    await exchange_contract.connect(provider.getSigner(defaultAccount)).removeAllLiquidity(maxSlippagePct, maxSlippagePct)
+    console.log("removeAllLiquidity finished: ", maxSlippagePct);
 }
 
 /*** SWAP ***/
 async function swapTokensForETH(amountToken, maxSlippagePct) {
-    /** TODO: ADD YOUR CODE HERE **/
-
+    // TODO: validate amountToken and maxSlippagePct
+    // const tokenAmount = ethers.utils.parseUnits(amountToken.toString(), 18);
+    await exchange_contract.connect(provider.getSigner(defaultAccount)).swapTokensForETH(amountToken, 0);
+    console.log("swapTokensForETH finished: ", amountToken, maxSlippagePct);
 }
 
 async function swapETHForTokens(amountEth, maxSlippagePct) {
-    /** TODO: ADD YOUR CODE HERE **/
-
+    // TODO: validate amountEth and maxSlippagePct
+    await exchange_contract.connect(provider.getSigner(defaultAccount).swapETHForTokens(0, {value: ethers.utils.parseEther(amountEth)}));
+    console.log("swapETHForTokens finished: ", amountEth, maxSlippagePct);
 }
 
 // =============================================================================
@@ -1021,7 +1025,7 @@ const sanityCheck = async function () {
         var state4 = await getPoolState();
         var user_tokens4 = await token_contract.connect(provider.getSigner(defaultAccount)).balanceOf(defaultAccount);
         await removeLiquidity(10, 1);
-        // set to 22 for a bit of leeway, could potentially reduce to 20 
+        // set to 22 for a bit of leeway, could potentially reduce to 20
         var expected_tokens_removed = (10 + 22 * 100 * swap_fee) * state3.token_eth_rate;
         var state5 = await getPoolState();
         var user_tokens5 = await token_contract.connect(provider.getSigner(defaultAccount)).balanceOf(defaultAccount);
