@@ -89,12 +89,14 @@ contract TokenExchange is Ownable {
         require(msg.sender != address(0), "Invalid address");
         // liquidity poll can not be empty
         require(token_reserves > 0 && eth_reserves > 0, "Liquidity pool is empty");
+
         // If new ETH is added to pool, we need to add equivalent token amout too to keep same exchange ratio
         uint equivalentTokenAmount = (token_reserves * msg.value) / eth_reserves;
         require(equivalentTokenAmount > 0, "Not even a single token would be added");
         // Sender needs to have suficient amount of tokens
         uint senderBalance = token.balanceOf(msg.sender);
         require(senderBalance >= equivalentTokenAmount, "Not enough tokens in senders balance");
+
         // Transfer tokens from sender address to contract address
         token.transferFrom(msg.sender, address(this), equivalentTokenAmount);
         // calculate how many shares provider will get
@@ -111,8 +113,10 @@ contract TokenExchange is Ownable {
         if (lps[msg.sender] == 0) {
             lp_providers.push(msg.sender);
         }
+
         // add new shares to his existing ones
         lps[msg.sender] += liquidityShare;
+
         // Update reserves and k
         token_reserves += equivalentTokenAmount;
         eth_reserves += msg.value;
@@ -171,7 +175,7 @@ contract TokenExchange is Ownable {
         require(success, "Failed to send Ether");
 
         // Emit event
-        emit LiquidityRemoved(msg.sender, amountETH, equivalentTokenAmount, liquidityShareToRemove);
+        emit LiquidityRemoved(msg.sender, amountETH, equivalentTokenAmount);
     }
 
     // Function removeAllLiquidity: Removes all liquidity that msg.sender is entitled to withdraw
@@ -195,19 +199,71 @@ contract TokenExchange is Ownable {
     // Function swapTokensForETH: Swaps your token with ETH
     // You can change the inputs, or the scope of your function, as needed.
     function swapTokensForETH(uint amountTokens, uint max_exchange_rate) external payable {
-        /******* TODO: Implement this function *******/
+        // Need to add some tokens
+        require(amountTokens > 0, "Need to add some tokens");
+        // sender need to be valid
+        require(msg.sender != address(0), "Invalid address");
+        // liquidity poll can not be empty
+        require(token_reserves > 0 && eth_reserves > 0, "Liquidity pool is empty");
+        // Sender needs to have suficient amount of tokens
+        uint senderBalance = token.balanceOf(msg.sender);
+        require(senderBalance >= amountTokens, "Not enough tokens in senders balance");
+
+        // Calculate new token reserves
+        uint new_token_reserves_state = amountTokens + token_reserves;
+        // Calute new eth reserve using formula: k = token_reserves * eth_reserves
+        uint new_eth_reserves_state = (k / new_token_reserves_state);
+
+        // new token reserve state need to have more then 1 token, same for eth
+        require(new_token_reserves_state >= 1, "Must remain at least 1 token");
+        require(new_eth_reserves_state >= 1 ether, "Must remain at least 1 eth");
+
+        // Calculate equivalent eth to send back
+        uint eth_to_send_back = eth_reserves - new_eth_reserves_state;
+        // transfer token amount from sender addres to contact adress
+        token.transferFrom(msg.sender, address(this), amountTokens);
+        // send eth back to sender adress
+        payable(msg.sender).transfer(eth_to_send_back);
+        // Update reserves and k
+        token_reserves = new_token_reserves_state;
+        eth_reserves = new_eth_reserves_state;
+        k = token_reserves * eth_reserves;
 
         // Emit event
-        //emit Swap(msg.sender, 0, amountTokens, ethOutput, 0);
+        emit Swap(msg.sender, 0, amountTokens, eth_to_send_back, 0);
     }
 
     // Function swapETHForTokens: Swaps ETH for your tokens
     // ETH is sent to contract as msg.value
     // You can change the inputs, or the scope of your function, as needed.
     function swapETHForTokens(uint max_exchange_rate) external payable {
-        /******* TODO: Implement this function *******/
+       // Need to add some ETH
+        require(msg.value > 0, "Need to add some ETH");
+        // adress need to be valid
+        require(msg.sender != address(0), "Invalid address");
+        // liquidity poll can not be empty
+        require(token_reserves > 0 && eth_reserves > 0, "Liquidity pool is empty");
+        
+        // Calute new eth reserve
+        uint new_eth_reserves_state = eth_reserves + msg.value;
+        // Calculate new token reserve using formula: k = token_reserves * eth_reserves
+        uint new_token_reserves_state = (k / new_eth_reserves_state);
+
+        // new token reserve state need to have more then 1 token, same for eth
+        require(new_token_reserves_state >= 1, "Must remain at least 1 token");
+        require(new_eth_reserves_state >= 1 ether, "Must remain at least 1 eth");
+
+        // Calculate equivalent tokens to send back
+        uint tokens_to_send_back = token_reserves - new_token_reserves_state;
+        // transfer token amount from sender addres to contact adress
+        token.transfer(msg.sender, tokens_to_send_back);
+
+        // Update reserves and k
+        token_reserves = new_token_reserves_state;
+        eth_reserves = new_eth_reserves_state;
+        k = token_reserves * eth_reserves;
 
         // Emit event
-        //emit Swap(msg.sender, msg.value, 0, 0, tokenOutput);
+        emit Swap(msg.sender, msg.value, 0, 0, tokens_to_send_back);
     }
 }
