@@ -11,7 +11,7 @@ contract TokenExchange is Ownable {
 
     address tokenAddr = 0x5FbDB2315678afecb367f032d93F642f64180aa3;
     Token public token = Token(tokenAddr);
-
+    uint private scale = 10 ** 18;
     // Liquidity pool for the exchange
     uint private token_reserves = 0;
     uint private eth_reserves = 0;
@@ -55,7 +55,7 @@ contract TokenExchange is Ownable {
         require(amountTokens <= tokenSupply, "Not have enough tokens to create the pool");
         require(amountTokens > 0, "Need tokens to create pool.");
 
-        token.transferFrom(msg.sender, address(this), amountTokens);
+        require(token.transferFrom(msg.sender, address(this), amountTokens), "Transfer failed");
         token_reserves = token.balanceOf(address(this));
         eth_reserves = msg.value;
         k = token_reserves * eth_reserves;
@@ -98,7 +98,7 @@ contract TokenExchange is Ownable {
         require(senderBalance >= equivalentTokenAmount, "Not enough tokens in senders balance");
 
         // Transfer tokens from sender address to contract address
-        token.transferFrom(msg.sender, address(this), equivalentTokenAmount);
+        require(token.transferFrom(msg.sender, address(this), equivalentTokenAmount), "Transfer failed");
         // calculate how many shares provider will get
         uint liquidityShare;
         if (totalLiquidityShares == 0) {
@@ -199,21 +199,6 @@ contract TokenExchange is Ownable {
     // Function swapTokensForETH: Swaps your token with ETH
     // You can change the inputs, or the scope of your function, as needed.
     function swapTokensForETH(uint amountTokens, uint max_exchange_rate) external payable {
-    //     require(false, string(abi.encodePacked(
-    //     "=== SWAP TOKENS FOR ETH DEBUG ===\n",
-    //     "Initial State:\n",
-    //     "- ETH reserves: ", toString(eth_reserves), "\n",
-    //     "- Token reserves: ", toString(token_reserves), "\n",
-    //     "- k: ", toString(k), "\n",
-    //     "Swap Input:\n",
-    //     "- Tokens to swap: ", toString(amountTokens), "\n",
-    //     "- Sender balance: ", toString(token.balanceOf(msg.sender)), "\n",
-    //     "- Contract token balance: ", toString(token.balanceOf(address(this))), "\n",
-    //     "Calculated Values:\n",
-    //     "- New token reserves: ", toString(amountTokens + token_reserves), "\n",
-    //     "- New ETH reserves: ", toString(k / (amountTokens + token_reserves)), "\n",
-    //     "- ETH to send back: ", toString(eth_reserves - (k / (amountTokens + token_reserves))), "\n"
-    // )));
         // Need to add some tokens
         require(amountTokens > 0, "Need to add some tokens");
         // sender need to be valid
@@ -235,8 +220,11 @@ contract TokenExchange is Ownable {
 
         // Calculate equivalent eth to send back
         uint eth_to_send_back = eth_reserves - new_eth_reserves_state;
+        // Check for max slippage
+        uint actual_ratio = (eth_to_send_back * scale) / amountTokens;
+        require(actual_ratio >= max_exchange_rate, "Exeeded maximum slippage");
         // transfer token amount from sender addres to contact adress
-        token.transferFrom(msg.sender, address(this), amountTokens);
+        require(token.transferFrom(msg.sender, address(this), amountTokens), "Transfer failed");
         // send eth back to sender adress
         payable(msg.sender).transfer(eth_to_send_back);
         // Update reserves and k
@@ -272,25 +260,12 @@ contract TokenExchange is Ownable {
 
         // Calculate equivalent tokens to send back
         uint tokens_to_send_back = token_reserves - new_token_reserves_state;
-
-        // require(false, string(abi.encodePacked(
-        //     "=== SWAP DEBUG ===\n",
-        //     "Initial State:\n",
-        //     "- ETH reserves: ", toString(eth_reserves), "\n",
-        //     "- Token reserves: ", toString(token_reserves), "\n",
-        //     "- k: ", toString(k), "\n",
-        //     "Swap Input:\n",
-        //     "- ETH sent in: ", toString(eth_amount_in), "\n",
-        //     "Calculated Values:\n",
-        //     "- New ETH reserves: ", toString(new_eth_reserves_state), "\n",
-        //     "- New token reserves: ", toString(new_token_reserves_state), "\n",
-        //     "- Tokens to send: ", toString(tokens_to_send_back), "\n",
-        //     "Contract State:\n",
-        //     "- Contract token balance: ", toString(token.balanceOf(address(this)))
-        // )));
+        // Check for max slippage
+        uint actual_ratio = (tokens_to_send_back * scale) / eth_amount_in;
+        require(actual_ratio <= max_exchange_rate, "Exeeded maximum slippage");
 
         // transfer token amount from sender addres to contact adress
-        token.transfer(msg.sender, tokens_to_send_back);
+        require(token.transfer(msg.sender, tokens_to_send_back), "Transfer failed");
 
         // Update reserves and k
         token_reserves = new_token_reserves_state;
@@ -300,23 +275,4 @@ contract TokenExchange is Ownable {
         // Emit event
         emit Swap(msg.sender, msg.value, 0, 0, tokens_to_send_back);
     }
-    
-    function toString(uint256 value) internal pure returns (string memory) {
-    if (value == 0) {
-        return "0";
-    }
-    uint256 temp = value;
-    uint256 digits;
-    while (temp != 0) {
-        digits++;
-        temp /= 10;
-    }
-    bytes memory buffer = new bytes(digits);
-    while (value != 0) {
-        digits -= 1;
-        buffer[digits] = bytes1(uint8(48 + uint256(value % 10)));
-        value /= 10;
-    }
-    return string(buffer);
-}
 }

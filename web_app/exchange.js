@@ -12,6 +12,7 @@ const exchange_name = "KEXchange";
 
 const token_name = "Decentralizovany KEX";
 const token_symbol = "DEKEX";
+const scale = BigInt(10 ** 18);
 
 // =============================================================================
 //                          ABIs: Paste Your ABIs Here
@@ -774,15 +775,29 @@ async function removeAllLiquidity(maxSlippagePct) {
 
 async function swapTokensForETH(amountToken, maxSlippagePct) {
   try {
-    console.log(amountToken);
     const approve = await token_contract
       .connect(provider.getSigner(defaultAccount))
       .approve(exchange_contract.address, parseInt(amountToken));
     await approve.wait();
 
+    // get current pool state to extract ETh/token ratio
+    const poolState = await getPoolState();
+    let tokenRatio = poolState.token_eth_rate;
+
+    // convert token ration to integers
+    // example: 1.234567 => 1234567
+    tokenRatio = BigInt(Math.floor(tokenRatio * 1000000));
+    // convert max slippage to a multiplier
+    // example: 4% => 104 as big int
+    let maxSlippage = BigInt(100 + Number(maxSlippagePct));
+    // calculate max exchange splippage rate
+    // maxSlippage = tokenRatio * maxSlippage * scale (1e18 precision)
+    // devide by 100 and 1000000 (becouse we multiplied tokenRatio)
+    maxSlippage = (tokenRatio * maxSlippage * scale) / (BigInt(100) * BigInt(1000000));
+
     const tx = await exchange_contract
       .connect(provider.getSigner(defaultAccount))
-      .swapTokensForETH(parseInt(amountToken), parseInt(0));
+      .swapTokensForETH(parseInt(amountToken), maxSlippage);
     await tx.wait();
     console.log("swap finished: ", amountToken, maxSlippagePct);
   } catch (error) {
@@ -792,9 +807,25 @@ async function swapTokensForETH(amountToken, maxSlippagePct) {
 
 async function swapETHForTokens(amountEth, maxSlippagePct) {
   try {
+    // get current pool state to extract token/ETH ratio
+    const poolState = await getPoolState();
+    let ethRatio = poolState.token_eth_rate;
+
+    // convert ETH ration to integers
+    // example: 1.234567 => 1234567
+    ethRatio = BigInt(Math.floor(ethRatio * 1000000));
+    // convert max slippage to a multiplier
+    // example: 4% => 104 as big int
+    let maxSlippage = BigInt(100 + Number(maxSlippagePct));
+    // calculate max exchange splippage rate
+    // maxSlippage = ethRatio * maxSlippage * scale (1e18 precision)
+    // devide by 100 and 1000000 (becouse we multiplied ethRatio)
+    maxSlippage = (ethRatio * maxSlippage * scale) / (BigInt(100) * BigInt(1000000));
+
+    // execute exchange
     const tx = await exchange_contract
       .connect(provider.getSigner(defaultAccount))
-      .swapETHForTokens(parseInt(0), { value: parseInt(amountEth) });
+      .swapETHForTokens(maxSlippage, { value: parseInt(amountEth) });
 
     await tx.wait();
     console.log("swap finished: ", amountEth, maxSlippagePct);
