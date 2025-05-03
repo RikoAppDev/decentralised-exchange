@@ -22,7 +22,7 @@ contract TokenExchange is Ownable {
     address[] private lp_providers;
 
     // liquidity rewards
-    uint private swap_fee_numerator = 3;
+    uint private swap_fee_numerator = 0;
     uint private swap_fee_denominator = 100;
 
     // Constant: x * y = k
@@ -83,6 +83,7 @@ contract TokenExchange is Ownable {
     // Function addLiquidity: Adds liquidity given a supply of ETH (sent to the contract as msg.value).
     // You can change the inputs, or the scope of your function, as needed.
     function addLiquidity(uint max_exchange_rate, uint min_exchange_rate) external payable {
+        uint eth_amount_in = msg.value;
         // Need to add some ETH
         require(msg.value > 0, "Need to add some ETH");
         // adress need to be valid
@@ -91,11 +92,18 @@ contract TokenExchange is Ownable {
         require(token_reserves > 0 && eth_reserves > 0, "Liquidity pool is empty");
 
         // If new ETH is added to pool, we need to add equivalent token amout too to keep same exchange ratio
-        uint equivalentTokenAmount = (token_reserves * msg.value) / eth_reserves;
+        uint equivalentTokenAmount = (token_reserves * eth_amount_in) / eth_reserves;
         require(equivalentTokenAmount > 0, "Not even a single token would be added");
         // Sender needs to have suficient amount of tokens
         uint senderBalance = token.balanceOf(msg.sender);
         require(senderBalance >= equivalentTokenAmount, "Not enough tokens in senders balance");
+
+        // Check for max slippage
+        uint new_token_reserves_state = token_reserves + equivalentTokenAmount;
+        uint new_eth_reserves_state = eth_reserves + eth_amount_in;
+        uint actual_ratio = (new_token_reserves_state * scale) / new_eth_reserves_state;
+        require(actual_ratio <= max_exchange_rate, "Exeeded maximum slippage");
+        require(actual_ratio >= min_exchange_rate, "Below minimum slippage");
 
         // Transfer tokens from sender address to contract address
         require(token.transferFrom(msg.sender, address(this), equivalentTokenAmount), "Transfer failed");
@@ -103,10 +111,10 @@ contract TokenExchange is Ownable {
         uint liquidityShare;
         if (totalLiquidityShares == 0) {
             // if first provider
-            liquidityShare = msg.value;
+            liquidityShare = eth_amount_in;
             totalLiquidityShares = liquidityShare;
         } else {
-            liquidityShare = (msg.value * totalLiquidityShares) / eth_reserves;
+            liquidityShare = (eth_amount_in * totalLiquidityShares) / eth_reserves;
             totalLiquidityShares += liquidityShare;
         }
         // new provider, we need to add his address to lp_providers
@@ -119,8 +127,11 @@ contract TokenExchange is Ownable {
 
         // Update reserves and k
         token_reserves += equivalentTokenAmount;
-        eth_reserves += msg.value;
+        eth_reserves += eth_amount_in;
         k = token_reserves * eth_reserves;
+
+        // Emit event
+        emit LiquidityAdded(msg.sender, eth_amount_in, equivalentTokenAmount);
     }
 
     // Function removeLiquidity: Removes liquidity given the desired amount of ETH to remove.
@@ -273,6 +284,6 @@ contract TokenExchange is Ownable {
         k = token_reserves * eth_reserves;
 
         // Emit event
-        emit Swap(msg.sender, msg.value, 0, 0, tokens_to_send_back);
+        emit Swap(msg.sender, eth_amount_in, 0, 0, tokens_to_send_back);
     }
 }

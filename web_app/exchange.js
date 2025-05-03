@@ -731,9 +731,25 @@ async function getPoolState() {
 
 /*** ADD LIQUIDITY ***/
 async function addLiquidity(amountEth, maxSlippagePct) {
-  // TODO: validate amountEth and maxSlippagePct
   try {
-    let amountToken = amountEth;
+    // get current pool state to extract token/ETH ratio
+    const poolState = await getPoolState();
+    let ethRatio = poolState.token_eth_rate;
+    const amountToken = Math.floor(amountEth * ethRatio);
+    // convert ETH ration to integers
+    // example: 1.234567 => 1234567
+    ethRatio = BigInt(Math.floor(ethRatio * 1000000));
+
+    // convert max and min slippage to a multiplier
+    // example: 4% => 104 as big int
+    let maxSlippage = BigInt(100 + Number(maxSlippagePct));
+    let minSlippage = BigInt(100 - Number(maxSlippagePct));
+    // calculate max exchange splippage rate (for min the same)
+    // maxSlippage = tokenRatio * maxSlippage * scale (1e18 precision)
+    // devide by 100 and 1000000 (becouse we multiplied tokenRatio)
+    maxSlippage = (ethRatio * maxSlippage * scale) / (BigInt(100) * BigInt(1000000));
+    minSlippage = (ethRatio * minSlippage * scale) / (BigInt(100) * BigInt(1000000));
+
     console.log("ETH sent:", amountEth);
     console.log("Token approved:", amountToken);
     const approve = await token_contract
@@ -743,7 +759,7 @@ async function addLiquidity(amountEth, maxSlippagePct) {
 
     const tx = await exchange_contract
       .connect(provider.getSigner(defaultAccount))
-      .addLiquidity(parseInt(0), parseInt(0), { value: parseInt(amountEth) });
+      .addLiquidity(maxSlippage, minSlippage, { value: parseInt(amountEth) });
     await tx.wait();
     console.log("addLiquidity finished: ", amountEth, maxSlippagePct);
   } catch (error) {
@@ -799,7 +815,7 @@ async function swapTokensForETH(amountToken, maxSlippagePct) {
       .connect(provider.getSigner(defaultAccount))
       .swapTokensForETH(parseInt(amountToken), maxSlippage);
     await tx.wait();
-    console.log("swap finished: ", amountToken, maxSlippagePct);
+    // console.log("swap finished: ", amountToken, maxSlippagePct);
   } catch (error) {
     throw error;
   }
@@ -828,7 +844,7 @@ async function swapETHForTokens(amountEth, maxSlippagePct) {
       .swapETHForTokens(maxSlippage, { value: parseInt(amountEth) });
 
     await tx.wait();
-    console.log("swap finished: ", amountEth, maxSlippagePct);
+    // console.log("swap finished: ", amountEth, maxSlippagePct);
 
     await updateBalances();
   } catch (error) {
@@ -840,8 +856,6 @@ async function swapETHForTokens(amountEth, maxSlippagePct) {
 //                                      UI
 // =============================================================================
 
-// This sets the default account on load and displays the total owed to that
-// account.
 provider.listAccounts().then((response) => {
   defaultAccount = response[0];
   // Initialize the exchange
@@ -849,13 +863,12 @@ provider.listAccounts().then((response) => {
     // Set up event listeners after initialization
     setupEventListeners();
 
-    // fill in UI with current exchange rate:
+    updateBalances(); // Initial balance update
+    setInterval(updateBalances, 5000); // Update every 5 seconds
+
     getPoolState().then((poolState) => {
       $("#eth-token-rate-display").html("1 ETH = " + poolState["token_eth_rate"] + " " + token_symbol);
       $("#token-eth-rate-display").html("1 " + token_symbol + " = " + poolState["eth_token_rate"] + " ETH");
-
-      $("#token-reserves").html(poolState["token_liquidity"] + " " + token_symbol);
-      $("#eth-reserves").html(poolState["eth_liquidity"] + " ETH");
     });
   });
 });
@@ -1166,7 +1179,7 @@ const sanityCheck = async function () {
 
 // setTimeout(function () {
 //   sanityCheck();
-// }, 3000);
+// }, 6000);
 
 async function updateBalances() {
   try {
@@ -1187,24 +1200,3 @@ async function updateBalances() {
     console.error("Error updating balances:", error);
   }
 }
-
-// Find this part in your code where you initialize the exchange
-provider.listAccounts().then((response) => {
-  defaultAccount = response[0];
-  // Initialize the exchange
-  init().then(() => {
-    // Set up event listeners after initialization
-    setupEventListeners();
-
-    // Add these two lines here
-    updateBalances(); // Initial balance update
-    setInterval(updateBalances, 5000); // Update every 5 seconds
-
-    // Your existing code for exchange rate display
-    getPoolState().then((poolState) => {
-      $("#eth-token-rate-display").html("1 ETH = " + poolState["token_eth_rate"] + " " + token_symbol);
-      $("#token-eth-rate-display").html("1 " + token_symbol + " = " + poolState["eth_token_rate"] + " ETH");
-      // ... rest of your code
-    });
-  });
-});
