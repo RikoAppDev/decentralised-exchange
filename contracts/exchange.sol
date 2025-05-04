@@ -128,7 +128,7 @@ contract TokenExchange is Ownable {
         // Update reserves and k
         token_reserves += equivalentTokenAmount;
         eth_reserves += eth_amount_in;
-        k = token_reserves * eth_reserves;
+        k = address(this).balance * token.balanceOf(address(this));
 
         // Emit event
         emit LiquidityAdded(msg.sender, eth_amount_in, equivalentTokenAmount);
@@ -147,11 +147,21 @@ contract TokenExchange is Ownable {
         uint senderShares = lps[msg.sender];
         require(senderShares > 0, "Sender is not a liquidity provider");
 
+        console.log("eth_reserves:", eth_reserves, "amountETH:", amountETH);
         // check if trying to remove all ETHs than eth_reserves liquidity poll has
         require(eth_reserves - amountETH >= 1, "Must leave at least 1 ETH in pool");
         // check if trying to remove all tokens than token_reserves liquidity poll has
         uint equivalentTokenAmount = (amountETH * token_reserves) / eth_reserves;
         require(token_reserves - equivalentTokenAmount >= 1, "Must leave at least 1 token in pool");
+
+        // check for slippage
+        uint new_eth_reserve = eth_reserves - amountETH;
+        uint new_token_reserve = token_reserves - equivalentTokenAmount;
+
+        uint new_exchange_rate = (new_token_reserve * scale) / new_eth_reserve;
+
+        require(new_exchange_rate <= max_exchange_rate, "Slippage: exchange rate too high");
+        require(new_exchange_rate >= min_exchange_rate, "Slippage: exchange rate too low");
 
         // calculate how many shares provider will remove
         uint liquidityShareToRemove = (amountETH * totalLiquidityShares) / eth_reserves;
@@ -172,11 +182,6 @@ contract TokenExchange is Ownable {
             }
         }
 
-        // Update reserves and k
-        token_reserves -= equivalentTokenAmount;
-        eth_reserves -= amountETH;
-        k = token_reserves * eth_reserves;
-
         // Transfer tokens from contract address to sender address
         bool success = token.transfer(msg.sender, equivalentTokenAmount);
         require(success, "Failed to send tokens");
@@ -184,6 +189,11 @@ contract TokenExchange is Ownable {
         // Transfer ETH from contract address to sender address
         (success,) = payable(msg.sender).call{value: amountETH}("");
         require(success, "Failed to send Ether");
+
+        // Update reserves and k
+        token_reserves -= equivalentTokenAmount;
+        eth_reserves -= amountETH;
+        k = address(this).balance * token.balanceOf(address(this));
 
         // Emit event
         emit LiquidityRemoved(msg.sender, amountETH, equivalentTokenAmount);
@@ -233,15 +243,16 @@ contract TokenExchange is Ownable {
         uint eth_to_send_back = eth_reserves - new_eth_reserves_state;
         // Check for max slippage
         uint actual_ratio = (eth_to_send_back * scale) / amountTokens;
-        require(actual_ratio >= max_exchange_rate, "Exeeded maximum slippage");
+        require(actual_ratio <= max_exchange_rate, "Exeeded maximum slippage");
         // transfer token amount from sender addres to contact adress
         require(token.transferFrom(msg.sender, address(this), amountTokens), "Transfer failed");
         // send eth back to sender adress
         payable(msg.sender).transfer(eth_to_send_back);
+
         // Update reserves and k
         token_reserves = new_token_reserves_state;
         eth_reserves = new_eth_reserves_state;
-        k = token_reserves * eth_reserves;
+        k = address(this).balance * token.balanceOf(address(this));
 
         // Emit event
         emit Swap(msg.sender, 0, amountTokens, eth_to_send_back, 0);
@@ -251,7 +262,7 @@ contract TokenExchange is Ownable {
     // ETH is sent to contract as msg.value
     // You can change the inputs, or the scope of your function, as needed.
     function swapETHForTokens(uint max_exchange_rate) external payable {
-       // Need to add some ETH
+        // Need to add some ETH
         require(msg.value > 0, "Need to add some ETH");
         // adress need to be valid
         require(msg.sender != address(0), "Invalid address");
@@ -281,7 +292,7 @@ contract TokenExchange is Ownable {
         // Update reserves and k
         token_reserves = new_token_reserves_state;
         eth_reserves = new_eth_reserves_state;
-        k = token_reserves * eth_reserves;
+        k = address(this).balance * token.balanceOf(address(this));
 
         // Emit event
         emit Swap(msg.sender, eth_amount_in, 0, 0, tokens_to_send_back);

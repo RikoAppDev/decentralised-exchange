@@ -1,102 +1,112 @@
 <!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
+<head>
+    <meta charset="UTF-8"/>
     <title>KEXchange</title>
-    <link rel="stylesheet" type="text/css" href="./style.css" />
-    <link rel="icon" type="image/png" href="./favicon.ico" />
+    <link rel="stylesheet" type="text/css" href="./style.css"/>
+    <link rel="icon" type="image/png" href="./favicon.ico"/>
     <script src="./abi-decoder.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/5.7.2/ethers.umd.min.js"></script>
     <script src="https://code.jquery.com/jquery-3.2.1.slim.min.js"></script>
-  </head>
-  <body>
-    <div id="notification-popup" class="notification-popup">
-      <div class="notification-content">
+</head>
+<body>
+<div id="notification-popup" class="notification-popup">
+    <div class="notification-content">
         <img
-          id="notification-icon"
-          src="./public/images/de_kex.png"
-          alt="Token Icon"
-          style="width: 36px; margin-right: 10px"
+                id="notification-icon"
+                src="./public/images/de_kex.png"
+                alt="Token Icon"
+                style="width: 36px; margin-right: 10px"
         />
         <span id="notification-message">Transaction successful!</span>
-      </div>
     </div>
-    <div id="header">
-      <header>
+</div>
+<div id="header">
+    <header>
         <div id="sub-title-container">
-          <img id="logo" src="./public/images/kex_change.png" alt="KEXchange Logo" style="width: 140px" />
-          <img id="coin" src="./public/images/de_kex.png" alt="KEXchange Logo" style="width: 140px" />
-          <h1 id="title"></h1>
-          <h2 id="subtitle"><cite>"KEXchange - the most crunchy DEX in the game!"</cite> 🍪🚀</h2>
+            <img id="logo" src="./public/images/kex_change.png" alt="KEXchange Logo" style="width: 140px"/>
+            <img id="coin" src="./public/images/de_kex.png" alt="KEXchange Logo" style="width: 140px"/>
+            <h1 id="title"></h1>
+            <h2 id="subtitle"><cite>"KEXchange - the most crunchy DEX in the game!"</cite> 🍪🚀</h2>
         </div>
-      </header>
-    </div>
-    <div class="panel panel_right">
-      <h2>My Account</h2>
-      <select id="myaccount" class="account"></select>
-      <h2>My Balances</h2>
-      <div class="balance-container">
+    </header>
+</div>
+<div class="panel panel_right">
+    <h2>My Account</h2>
+    <select id="myaccount" class="account"></select>
+    <h2>My Balances</h2>
+    <div class="balance-container">
         <div class="balance-item">
-          <span>ETH Balance:</span>
-          <span id="eth-balance">0 ETH</span>
+            <span>ETH Balance:</span>
+            <span id="eth-balance"> 0 ETH</span>
         </div>
         <div class="balance-item">
-          <span>DEKEX Balance:</span>
-          <span id="token-balance">0 DEKEX</span>
+            <span>deKEX Balance:</span>
+            <span id="token-balance"> 0 deKEX</span>
         </div>
-      </div>
     </div>
+</div>
 
-    <div id="main">
-      <div id="main-display">
+<div id="main">
+    <div id="main-display">
         <article>
-          <div class="info-panel">
-            <div id="rate-display">
-              <h1 id="current-rate-title">Current rate:</h1>
-              <h3 id="eth-token-rate-display"></h3>
-              <h3 id="token-eth-rate-display"></h3>
+            <div class="controls-panel">
+                <div id="swap-control">
+                    <div id="rate-display">
+                        <h1 id="current-rate-title">Current rate:</h1>
+                        <h3 id="eth-token-rate-display"></h3>
+                        <h3 id="token-eth-rate-display"></h3>
+                    </div>
+                    <div>
+                        <h4 class="swap-control-title">Swap Currencies:</h4>
+                        <div class="inputs">
+                            <div>
+                                <label for="amt-to-swap">Amount:</label>
+                                <input id="amt-to-swap" type="number" min="0"/>
+                            </div>
+                            <div>
+                                <label for="max-slippage-swap">Maximum Slippage Percentage:</label>
+                                <input id="max-slippage-swap" type="number" min="0"/>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="swap-control-buttons">
+                        <button id="swap-eth"></button>
+                        <button id="swap-token"></button>
+                    </div>
+                </div>
+                <div id="liquidity-control">
+                    <div id="liquidity-display">
+                        <h1 id="current-liquidity-title">Current Liquidity:</h1>
+                        <h3 id="eth-reserves"></h3>
+                        <h3 id="token-reserves"></h3>
+                    </div>
+                    <div>
+                        <h4 class="liquidity-control-title">Adjust Liquidity:</h4>
+                        <div class="inputs">
+                            <div>
+                                <label for="amt-eth">Amount in ETH:</label>
+                                <input id="amt-eth" type="number" min="0"/>
+                            </div>
+                            <div>
+                                <label for="max-slippage-liquid">Maximum Slippage Percentage:</label>
+                                <input id="max-slippage-liquid" type="number" min="0"/>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="liquidity-control-buttons">
+                        <button id="add-liquidity">Add Liquidity</button>
+                        <button id="remove-liquidity">Remove Liquidity</button>
+                        <button id="remove-all-liquidity">Remove All Liquidity</button>
+                    </div>
+                </div>
             </div>
-            <div id="liquidity-display">
-              <h1 id="current-liquidity-title">Current Liquidity:</h1>
-              <h3 id="eth-reserves"></h3>
-              <h3 id="token-reserves"></h3>
-            </div>
-          </div>
-          <div class="controls-panel">
-            <div id="swap-control">
-              <div>
-                <h4 class="swap-control-title">Swap Currencies:</h4>
-                <label for="amt-to-swap">Amount:</label>
-                <input id="amt-to-swap" type="text" />
-                <label for="max-slippage-swap">Maximum Slippage Percentage:</label>
-                <input id="max-slippage-swap" type="text" />
-              </div>
-              <div id="swap-control-buttons">
-                <button id="swap-eth"></button>
-                <button id="swap-token"></button>
-              </div>
-            </div>
-            <div id="liquidity-control">
-              <div>
-                <h4 class="liquidity-control-title">Adjust Liquidity:</h4>
-                <label for="amt-eth">Amount in Eth:</label>
-                <input id="amt-eth" type="text" />
-                <label for="max-slippage-liquid">Maximum Slippage Percentage:</label>
-                <input id="max-slippage-liquid" type="text" />
-              </div>
-              <div id="liquidity-control-buttons">
-                <button id="add-liquidity">Add Liquidity</button>
-                <button id="remove-liquidity">Remove Liquidity</button>
-                <button id="remove-all-liquidity">Remove All Liquidity</button>
-              </div>
-            </div>
-          </div>
         </article>
         <pre id="log"></pre>
-      </div>
     </div>
-    <script src="https://code.jquery.com/jquery-3.2.1.slim.min.js"></script>
-    <script src="https://cdn.ethers.io/lib/ethers-5.2.umd.min.js" type="application/javascript"></script>
-    <script src="./exchange.js"></script>
-  </body>
+</div>
+<script src="https://code.jquery.com/jquery-3.2.1.slim.min.js"></script>
+<script src="https://cdn.ethers.io/lib/ethers-5.2.umd.min.js" type="application/javascript"></script>
+<script src="./exchange.js"></script>
+</body>
 </html>

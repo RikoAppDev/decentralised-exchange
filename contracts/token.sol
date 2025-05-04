@@ -7,8 +7,8 @@ import "@openzeppelin/contracts/access/Ownable.sol";
  
 // Your token contract
 contract Token is Ownable, ERC20 {
-    string private constant _symbol = 'DEKEX';
-    string private constant _name = 'Decentralizovany KEX';
+    string private constant _symbol = 'deKEX';
+    string private constant _name = 'decentralizovany KEX';
     bool private _minting = true;
     constructor() ERC20(_name, _symbol) {}
 
