@@ -979,9 +979,9 @@ $("#remove-all-liquidity").click(function () {
   });
 });
 
-$("#swap-eth").html("Swap ETH for " + token_symbol);
+$("#swap-eth").html("Swap ETH (wei) for " + token_symbol + " (wei)");
 
-$("#swap-token").html("Swap " + token_symbol + " for ETH");
+$("#swap-token").html("Swap " + token_symbol + " (wei) for ETH (wei)");
 
 $("#title").html(exchange_name);
 
